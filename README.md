@@ -1,91 +1,84 @@
 # Sistem Logistik Lintas Batas (PLB) & E-Seal Terintegrasi - Kelompok 8
-**Migrasi Modular PHP & MySQL Database**
+**Arsitektur Modular PHP & MySQL Database**
 
-Aplikasi ini telah berhasil dimigrasikan dari file monolitik tunggal (`Index.html`, 6.500+ baris) menjadi struktur modular berbasis **PHP** dan database **MySQL** dengan **mempertahankan 100% tampilan visual, animasi 3D Three.js, styling Tailwind CSS, dan fungsionalitas aslinya**.
+> [!IMPORTANT]
+> **PANDUAN STANDAR PENGEMBANGAN MULTI-DEVELOPER (SOP)**:  
+> Untuk menjaga alur bisnis, aturan pabean CEISA 4.0, telemetri E-Seal IoT, dan database tetap konsisten di seluruh sesi dan tim, silakan rujuk:  
+> 👉 **[SOP_PROJECT_PLB.md](file:///c:/xampp/htdocs/PLB/SOP_PROJECT_PLB.md)** (Panduan Arsitektur, Alur Baku End-to-End, dan Template Prompt AI)  
+> 👉 **[KISI_KISI_UTS_PROJEK_PLB.md](file:///c:/xampp/htdocs/PLB/KISI_KISI_UTS_PROJEK_PLB.md)** (Materi Kisi-Kisi Ujian Terkait Proyek PLB)
+
+Aplikasi ini menggunakan arsitektur **Single Page Application (SPA) modular berbasis PHP native** dan **MySQL** yang terintegrasi dengan **3D Digital Twin Three.js**, **Tailwind CSS**, dan **CEISA 4.0 Host-to-Host Simulation**.
 
 ---
 
-## 📁 Struktur File & Direktori Proyek
+## 📁 Struktur File & Direktori Proyek (Clean & Modular)
 
 ```
 c:\xampp\htdocs\PLB\
 ├── config/
-│   └── database.php           # Konfigurasi koneksi database MySQL menggunakan PDO
+│   └── database.php           # Konfigurasi koneksi database MySQL menggunakan PDO singleton (plb_db)
 ├── database/
-│   ├── schema.sql             # Skema DDL lengkap & data awal (seed) 15 tabel MySQL
+│   ├── schema.sql             # Skema DDL lengkap (18 tabel) & data seed awal operasional PLB
 │   └── seed.php               # Skrip PHP untuk migrasi / seed database via CLI atau web
-├── api.php                    # REST API Controller untuk sinkronisasi data frontend & MySQL
-├── index.php                  # Titik masuk utama (Main Entry Point) aplikasi PHP
+├── api.php                    # REST API Controller (12 actions) untuk sinkronisasi data frontend & MySQL
+├── index.php                  # Titik masuk utama (Main Entry Point) SPA aplikasi PHP
 ├── includes/
-│   ├── header.php             # Tag HTML <head>, library CDN (Tailwind, Three.js, FontAwesome, dll.)
-│   ├── command_nav.php        # Navigasi Command Bar atas & menu accordion
-│   ├── top_header.php         # Header status (Breadcrumb, kontrol kecepatan simulasi, jam, role)
-│   ├── quick_sidebar.php      # Panel sidebar cepat (Enterprise & Quick Control)
-│   ├── modals.php             # Seluruh popup modal (Case, Tim, SPPB, E-Seal QR, Payload JSON)
-│   └── footer.php             # Penutupan tag HTML & inisialisasi skrip JavaScript
+│   ├── header.php             # Tag HTML <head>, library CDN (Tailwind, Three.js r128, FontAwesome, Chart.js)
+│   ├── command_nav.php        # Sidebar navigasi kiri untuk 7 halaman utama
+│   ├── modals.php             # Seluruh popup modal (Case, Tim Kelompok 8, Dokumen SPPB/NPE, E-Seal QR)
+│   └── footer.php             # Penutupan tag HTML & inisialisasi skrip engine JavaScript
 ├── views/
-│   ├── tab_ops.php            # Workspace operasional dinamis (Control Tower, Gate, Yard, WMS)
-│   ├── tab_simulasi.php       # Tampilan simulasi 3D pelabuhan, HUD CCTV, kontrol telemetri & log
-│   ├── tab_layers.php         # Tampilan diagram 4-Layer Arsitektur Sistem PLB
-│   ├── tab_dwelling.php       # Tampilan analisis Dwelling Time
-│   ├── tab_customs.php        # Tampilan alur kepabeanan & status clearance
-│   ├── tab_manifest.php       # Tabel manifes peti kemas (terkoneksi langsung ke database MySQL)
-│   ├── tab_fleet.php          # Tabel armada truk & status IoT E-Seal (terkoneksi ke database MySQL)
-│   └── tab_wms.php            # Denah alokasi rak & zona gudang PLB
+│   ├── page_dashboard.php     # Halaman 1: Dashboard KPI utama, grafik volume truk, dan live table
+│   ├── page_input_simulasi.php# Halaman 2: Input kontainer Inbound (BC 2.3) / Outbound (PEB) & Reset Database
+│   ├── tab_simulasi.php       # Halaman 3: Live Yard 3D Digital Twin HUD (Three.js, CCTV, Weather, SFX)
+│   ├── page_operasional.php   # Halaman 4: Operasional gate, timbangan toleransi 5%, yard 2D, dwelling time
+│   ├── page_customs.php       # Halaman 5: Verifikasi kepabeanan CEISA 4.0, kalkulator bea masuk, JSON host
+│   ├── page_security.php      # Halaman 6: Telemetri IoT E-Seal, sabotase tamper, geofencing & Immutable Audit Trail
+│   └── page_settings.php      # Halaman 7: Pengaturan profil, gateway CEISA, dan konfigurasi sistem
 ├── assets/
 │   ├── css/
-│   │   └── style.css          # Seluruh custom styling CSS, keyframes, scrollbar & layout
+│   │   └── style.css          # Styling custom CSS, animasi keyframes, glass panel & scrollbar
 │   └── js/
-│       ├── sim3d.js           # Engine simulasi 3D Three.js pelabuhan, truk, crane, avatar & suara
-│       ├── app.js             # Logika aplikasi inti yang tersinkronisasi dua arah dengan MySQL
-│       ├── command_nav.js     # Logika interaktif dropdown command navigation & search
-│       └── quick_sidebar.js   # Logika interaktif tombol & panel quick sidebar
-├── Index.html                 # Pengalihan otomatis (redirect) ke index.php
-└── Index.html.bak             # Backup lengkap file HTML monolitik asli
+│       ├── sim3d.js           # Engine 3D Digital Twin (Three.js r128): kapal, crane STS/RTG, truk, lintasan fillet
+│       └── app.js             # Controller utama frontend (State machine Inbound/Outbound, Charts, DB sync)
+├── SOP_PROJECT_PLB.md         # Dokumentasi Standar Operasional Prosedur (SOP) & bisnis proses
+├── KISI_KISI_UTS_PROJEK_PLB.md# Dokumentasi materi kisi-kisi UTS & bank soal kepabeanan PLB
+└── README.md                  # Dokumentasi teknis proyek
 ```
 
 ---
 
-## 🗄️ Struktur Database MySQL (`plb_db`)
+## 🗄️ Struktur Database MySQL (`plb_db` — 18 Tabel)
 
-Database yang digunakan adalah `plb_db` dengan tabel-tabel terstruktur sebagai berikut:
+Database `plb_db` dikelola otomatis oleh `config/database.php` dan `database/seed.php`:
 
-1. **`cases`**
-   - Menyimpan seluruh data shipment & peti kemas sebagai *Single Source of Truth*.
-   - Kolom: `container_no` (PK), `shipment_id`, `bl_number`, `importer`, `origin`, `destination`, `cargo`, `hs_code`, `gross_weight`, `customs_status`, `customs_stage`, `customs_stage_index`, `gate_status`, `yard_location`, `rfid_status`, `eseal_status`, `eseal_id`, `truck_plate`, `customs_document`, `documents` (JSON), `timeline` (JSON), `alerts` (JSON), `updated_at`.
-2. **`audit_trail`**
-   - Mencatat jejak audit operasional dan sistem secara *real-time*.
-   - Kolom: `id` (PK, AI), `log_time`, `actor`, `container_no`, `severity`, `action`, `detail`, `created_at`.
-3. **`enterprise_requirements`**
-   - Daftar kebutuhan fungsional & non-fungsional modul enterprise.
-4. **`enterprise_tests`**
-   - Test case QA dan pemetaan traceability ke requirement.
-5. **`enterprise_defects`**
-   - Daftar bug / defect issue tracking.
-6. **`enterprise_assets`**
-   - Manajemen aset pelabuhan (Quay Crane, RTG, Forklift, Generator) beserta health status dan jam operasional.
-7. **`enterprise_workorders`**
-   - Surat perintah kerja (Work Order) pemeliharaan aset.
-8. **`enterprise_spare_parts`**
-   - Stok dan reservasi suku cadang peralatan logistik.
-9. **`enterprise_costs`**
-   - Monitoring anggaran vs realisasi biaya (OPEX, CAPEX, Maintenance).
-10. **`enterprise_changes`**
-    - Change Request (CR) dan analisis dampak perubahan proses bisnis.
-11. **`enterprise_risks`**
-    - Risk register & mitigasi operasional PLB.
-12. **`enterprise_stakeholders`**
-    - Matriks RACI stakeholder operasional.
-13. **`enterprise_notifications`**
-    - Notifikasi peringatan dini operasional & sistem.
-14. **`fleet_armada`**
-    - Data real-time armada truk ekspedisi dan telemetri IoT E-Seal (lokasi, baterai, sinyal, status gembok).
-15. **`manifest_items`**
-    - Daftar manifes muatan dokumen BC23 dari Singapore ke PLB.
+### 1. Operasional & WMS Inti
+- **`inbound_manifest`**: Data kontainer impor (BC 2.3), manifes kapal, timbangan, E-Seal, status CEISA, alokasi yard, metrik dwelling time, dan tahap pergerakan 0–5.
+- **`outbound_exports`**: Data kontainer ekspor (PEB BC 3.0), NPE, toleransi berat, segel aktif E-Seal, slot yard Blok C, dan slot palka kapal.
+- **`yard_slots`**: 24 slot lapangan penumpukan (Blok A Dermaga/Inbound, Blok B Inti PLB/Hold, Blok C Ekspor Outbound).
+- **`fleet_armada`**: Telemetri armada truk kontainer internal dan eksternal.
+- **`manifest_items`**: Manifes kargo dan dokumen pabean pelabuhan.
+
+### 2. Log & Audit Keamanan
+- **`audit_trail`**: Log immutable aktivitas operasional dan sistem lengkap dengan SHA-256 display hash.
+- **`cases`**: Registry shipment kasus dan dokumen operasional versi Control Tower.
+
+### 3. Enterprise Governance
+- **`enterprise_requirements`**: Manajemen kebutuhan modul sistem.
+- **`enterprise_tests`**: Skenario pengujian QA dan traceability requirement.
+- **`enterprise_defects`**: Pelacakan bug dan status investigasi.
+- **`enterprise_assets`**: Manajemen alat berat pelabuhan (Quay Crane STS, RTG, Forklift, Generator).
+- **`enterprise_workorders`**: Surat perintah kerja pemeliharaan aset.
+- **`enterprise_spare_parts`**: Stok suku cadang alat berat.
+- **`enterprise_costs`**: Pelacakan anggaran OPEX vs realisasi biaya operasional.
+- **`enterprise_changes`**: Change Request (CR) dan analisis dampak perubahan proses.
+- **`enterprise_risks`**: Register risiko logistik dan mitigasi.
+- **`enterprise_stakeholders`**: Matriks RACI stakeholder operasional.
+- **`enterprise_notifications`**: Peringatan pemeliharaan dan stok.
 
 ---
 
-## 🚀 Cara Menjalankan & Reset Database
+## 🚀 Cara Menjalankan & Menguji Proyek
 
 ### 1. Menjalankan di Localhost (XAMPP):
 - Pastikan Apache dan MySQL di XAMPP Control Panel dalam status **Running**.
@@ -93,11 +86,8 @@ Database yang digunakan adalah `plb_db` dengan tabel-tabel terstruktur sebagai b
   ```
   http://localhost/PLB/
   ```
-  *(Apache akan otomatis memuat `index.php`)*.
+- Database `plb_db` dan tabel-tabelnya akan otomatis diinisialisasi jika belum ada.
 
-### 2. Reset / Inisialisasi Ulang Database:
-Database sudah dibuat dan diisi secara otomatis. Namun bila ingin me-reset kembali data awal, Anda dapat menjalankan perintah berikut melalui terminal:
-```bash
-php database/seed.php
-```
-atau import langsung file `database/schema.sql` melalui **phpMyAdmin** (`http://localhost/phpmyadmin`).
+### 2. Reset Data Simulasi:
+- Akses menu **Input Simulasi** dari sidebar kiri.
+- Klik tombol merah **"Reset / Kosongkan Database"** untuk membersihkan kontainer dan memulai simulasi dari kondisi bersih (*fresh start*).

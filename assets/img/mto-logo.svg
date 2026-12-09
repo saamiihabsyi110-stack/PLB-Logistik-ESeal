@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-label="PT Marunda Terminal Otomasi Logo">
+  <rect x="2" y="2" width="36" height="36" rx="3" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5" fill="#111317"/>
+  <!-- Isometric Steel Container Frame -->
+  <path d="M9 14L20 8L31 14V26L20 32L9 26V14Z" stroke="#FFFFFF" stroke-width="1.75" stroke-linejoin="miter"/>
+  <!-- Internal Circuit / Signal Path -->
+  <path d="M9 14L20 20L31 14" stroke="#78A9FF" stroke-width="1.5"/>
+  <path d="M20 20V32" stroke="#78A9FF" stroke-width="1.5"/>
+  <!-- Telemetry Node Anchor -->
+  <rect x="18" y="18" width="4" height="4" fill="#0F62FE" stroke="#FFFFFF" stroke-width="1"/>
+</svg>

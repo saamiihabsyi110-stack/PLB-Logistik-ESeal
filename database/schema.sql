@@ -195,31 +195,9 @@ CREATE TABLE IF NOT EXISTS `manifest_items` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- =====================================================================
--- SEED INITIAL DATA
 -- =====================================================================
-
--- Seed: cases
-INSERT INTO `cases` (`container_no`, `shipment_id`, `bl_number`, `importer`, `origin`, `destination`, `cargo`, `hs_code`, `gross_weight`, `customs_status`, `customs_stage`, `customs_stage_index`, `gate_status`, `yard_location`, `rfid_status`, `eseal_status`, `eseal_id`, `truck_plate`, `customs_document`, `documents`, `timeline`, `alerts`) VALUES
-('MSCU1234567', 'PLB-2026-00128', 'BL-SGSIN-2026-0821', 'PT Nusantara Elektronik', 'Singapore', 'Jakarta', 'Elektronik / Microchip PCB', '8542.31', 14200, 'UNDER_REVIEW', 'UNDER_REVIEW', 2, 'IN_YARD', 'A01-03', 'DETECTED', 'SECURE', '(00)389912345000000128', 'B 9021 TXT', '000482/BC23/2026',
- '{"commercialInvoice":"VERIFIED","packingList":"VERIFIED","billOfLading":"VERIFIED","customsDeclaration":"REVIEW","certificateOfOrigin":"REVIEW","deliveryOrder":"VERIFIED"}',
- '[{"time":"03:42:11","actor":"SYSTEM","event":"Shipment registered","status":"DONE"},{"time":"03:44:08","actor":"RFID","event":"Container detected at Gate 01","status":"DONE"},{"time":"03:46:32","actor":"GATE OFFICER","event":"Gate In approved","status":"DONE"},{"time":"03:51:17","actor":"WMS","event":"Yard slot A01-03 assigned","status":"DONE"},{"time":"04:02:45","actor":"CUSTOMS","event":"Document review started","status":"ACTIVE"}]',
- '[]'),
-
-('TGHU8842011', 'PLB-2026-00129', 'BL-SGSIN-2026-0822', 'PT Astra Agro Lestari Tbk', 'Singapore', 'Jakarta', 'Komponen Traktor', '8432.90', 18450, 'CLEARED', 'CLEARED', 5, 'IN_YARD', 'A17-02', 'DETECTED', 'RELEASED', 'ES-2026-000177', 'B 7712 QA', '000481/BC23/2026',
- '{"commercialInvoice":"VERIFIED","packingList":"VERIFIED","billOfLading":"VERIFIED","customsDeclaration":"VERIFIED","certificateOfOrigin":"VERIFIED","deliveryOrder":"VERIFIED"}',
- '[{"time":"02:18:10","actor":"SYSTEM","event":"Shipment registered","status":"DONE"},{"time":"02:24:44","actor":"CUSTOMS","event":"Clearance approved","status":"DONE"},{"time":"02:26:03","actor":"GATE OFFICER","event":"Release authorized","status":"DONE"}]',
- '[]'),
-
-('OOLU2219045', 'PLB-2026-00130', 'BL-SGSIN-2026-0823', 'PT Unilever Indonesia Tbk', 'Singapore', 'Jakarta', 'Bahan Kimia Baku', '2915.21', 22800, 'HOLD', 'HOLD', 2, 'BLOCKED', 'B11-04', 'DETECTED', 'SECURE', 'ES-2026-000181', 'B 6611 RT', '000483/BC23/2026',
- '{"commercialInvoice":"VERIFIED","packingList":"VERIFIED","billOfLading":"VERIFIED","customsDeclaration":"REVIEW","certificateOfOrigin":"MISSING","deliveryOrder":"VERIFIED"}',
- '[{"time":"01:52:06","actor":"SYSTEM","event":"Shipment registered","status":"DONE"},{"time":"02:14:28","actor":"CUSTOMS","event":"Customs hold applied","status":"ACTIVE"}]',
- '[{"type":"CUSTOMS HOLD","severity":"HIGH","text":"Clearance blocked pending document review."}]'),
-
-('CMAU9087123', 'PLB-2026-00131', 'BL-SGSIN-2026-0824', 'PT Toyota Motor Mfg', 'Singapore', 'Jakarta', 'Steel Coil Otomotif', '7225.40', 25500, 'CLEARED', 'CLEARED', 5, 'IN_YARD', 'A08-01', 'DETECTED', 'RELEASED', 'ES-2026-000190', 'B 4421 LK', '000484/BC23/2026',
- '{"commercialInvoice":"VERIFIED","packingList":"VERIFIED","billOfLading":"VERIFIED","customsDeclaration":"VERIFIED","certificateOfOrigin":"VERIFIED","deliveryOrder":"VERIFIED"}',
- '[{"time":"00:44:12","actor":"SYSTEM","event":"Shipment registered","status":"DONE"},{"time":"01:03:55","actor":"CUSTOMS","event":"Clearance approved","status":"DONE"}]',
- '[]')
-ON DUPLICATE KEY UPDATE `shipment_id`=VALUES(`shipment_id`);
+-- SEED INITIAL DATA (YARD & CONTAINERS START 100% EMPTY)
+-- =====================================================================
 
 -- Seed: enterprise_requirements
 INSERT INTO `enterprise_requirements` (`id`, `title`, `type`, `domain`, `priority`, `owner`, `status`, `release_ver`, `coverage`) VALUES
@@ -303,19 +281,274 @@ INSERT INTO `enterprise_notifications` (`id`, `sev`, `title`, `detail`, `time`) 
 (4, 'INFO', 'REQ-PLB-017 approved', 'Traceability linked to TC-GATE-017', '14:40')
 ON DUPLICATE KEY UPDATE `title`=VALUES(`title`);
 
--- Seed: fleet_armada
-INSERT INTO `fleet_armada` (`id`, `plate`, `eseal_sscc`, `location`, `battery`, `signal_dbm`, `lock_status`, `sensor_cable`, `status_color`) VALUES
-(1, 'B 9214 UXT', '(00)389912345000000127', 'Gerbang PLB Gate 01', 96, -62, 'UNLOCKED (SPPB)', 'UTUH', 'emerald'),
-(2, 'B 9531 KLD', '(00)389912345000000128', 'Transit Tol Tj. Priok (KM 12)', 91, -71, 'LOCKED', 'UTUH', 'blue'),
-(3, 'B 9802 SAA', '(00)389912345000000129', 'Transit Tol Pluit (KM 04)', 89, -68, 'LOCKED', 'UTUH', 'blue'),
-(4, 'B 9119 TAM', '(00)389912345000000131', 'Pos Karantina Bea Cukai', 74, -84, 'SABOTASE', 'TERPUTUS!', 'rose')
-ON DUPLICATE KEY UPDATE `plate`=VALUES(`plate`);
+-- =====================================================================
+-- 16. Table: inbound_manifest (Manifes Penerimaan Kontainer dari Kapal - INBOUND)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `inbound_manifest` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `container_no` VARCHAR(30) NOT NULL UNIQUE,
+    `vessel_name` VARCHAR(100) NOT NULL DEFAULT 'MV Meratus Singapore',
+    `voyage_no` VARCHAR(30) NOT NULL DEFAULT 'VOY-2026-SG08',
+    `bl_number` VARCHAR(50) NOT NULL,
+    `bc_document` VARCHAR(50) NOT NULL,
+    `importer` VARCHAR(150) NOT NULL,
+    `npwp` VARCHAR(30) NOT NULL DEFAULT '01.345.678.9-054.000',
+    `commodity` VARCHAR(150) NOT NULL,
+    `hs_code` VARCHAR(30) NOT NULL,
+    `origin_port` VARCHAR(60) NOT NULL DEFAULT 'Singapore (SGSIN)',
+    `destination_port` VARCHAR(60) NOT NULL DEFAULT 'PLB Cakung Jakarta (IDJKT)',
+    `declared_weight_kg` INT NOT NULL DEFAULT 18000,
+    `actual_weight_kg` INT NOT NULL DEFAULT 18000,
+    `cif_usd` DECIMAL(15,2) NOT NULL DEFAULT 85000.00,
+    `eseal_id` VARCHAR(50) NOT NULL,
+    `eseal_battery` INT NOT NULL DEFAULT 96,
+    `eseal_signal_dbm` INT NOT NULL DEFAULT -62,
+    `eseal_status` VARCHAR(30) NOT NULL DEFAULT 'LOCKED',
+    `rfid_status` VARCHAR(30) NOT NULL DEFAULT 'MATCHED',
+    `ceisa_status` VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    `yard_slot` VARCHAR(40) NOT NULL DEFAULT '-',
+    `size_teu` VARCHAR(10) NOT NULL DEFAULT '40FT',
+    `tms_truck_id` VARCHAR(20) NULL,
+    `internal_truck_id` VARCHAR(20) NULL,
+    `tms_truck_plate` VARCHAR(20) NOT NULL,
+    `tms_driver_name` VARCHAR(100) NOT NULL,
+    `current_stage` INT NOT NULL DEFAULT 0,
+    `arrival_time` VARCHAR(30) NOT NULL DEFAULT '21 Okt 08:30',
+    `pre_clearance_hrs` DECIMAL(5,2) NOT NULL DEFAULT 3.80,
+    `customs_clearance_hrs` DECIMAL(5,2) NOT NULL DEFAULT 1.20,
+    `post_clearance_hrs` DECIMAL(5,2) NOT NULL DEFAULT 1.50,
+    `bottleneck_note` VARCHAR(150) NOT NULL DEFAULT 'Nihil (Alur Lancar Semua Tahap)',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Seed: manifest_items
-INSERT INTO `manifest_items` (`id`, `bc_doc`, `container_no`, `sscc`, `importer`, `commodity`, `gross_weight`, `ceisa_status`, `status_badge`) VALUES
-(1, '000481/BC23/2026', 'TEMU481920-4', '(00)389912345000000127', 'PT Astra Agro Lestari Tbk', 'Komponen Traktor (8432.90)', 18450, 'SPPB HIJAU', 'emerald'),
-(2, '000482/BC23/2026', 'MSKU901234-7', '(00)389912345000000128', 'PT Samsung Electronics ID', 'Microchip PCB (8542.31)', 14200, 'SPPB HIJAU', 'emerald'),
-(3, '000483/BC23/2026', 'CMAU551029-1', '(00)389912345000000129', 'PT Unilever Indonesia Tbk', 'Bahan Kimia Baku (2915.21)', 22800, 'JALUR MERAH', 'amber'),
-(4, '000484/BC23/2026', 'ONEU338102-8', '(00)389912345000000130', 'PT Toyota Motor Mfg', 'Steel Coil Otomotif (7225.40)', 25500, 'SPPB HIJAU', 'emerald'),
-(5, '000485/BC23/2026', 'HLXU110294-0', '(00)389912345000000131', 'PT Maju Logistik Sentosa', 'Tekstil Poliester (5407.52)', 16300, 'HOLD (SABOTASE)', 'rose')
-ON DUPLICATE KEY UPDATE `bc_doc`=VALUES(`bc_doc`);
+-- =====================================================================
+-- 17. Table: outbound_exports (Daftar Pengiriman Kontainer Ekspor - OUTBOUND)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `outbound_exports` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `container_no` VARCHAR(30) NOT NULL UNIQUE,
+    `carrier_line` VARCHAR(50) NOT NULL DEFAULT 'EVERGREEN',
+    `exporter` VARCHAR(150) NOT NULL,
+    `npwp` VARCHAR(30) NOT NULL DEFAULT '02.881.442.1-092.000',
+    `commodity` VARCHAR(150) NOT NULL,
+    `hs_code` VARCHAR(30) NOT NULL,
+    `destination_port` VARCHAR(100) NOT NULL DEFAULT 'Port of Singapore (SGSIN)',
+    `peb_number` VARCHAR(50) NOT NULL,
+    `npe_number` VARCHAR(50) NOT NULL DEFAULT '-',
+    `npe_status` VARCHAR(30) NOT NULL DEFAULT 'WAITING_NPE',
+    `declared_weight_kg` INT NOT NULL DEFAULT 22500,
+    `actual_weight_kg` INT NOT NULL DEFAULT 22510,
+    `fob_usd` DECIMAL(15,2) NOT NULL DEFAULT 145000.00,
+    `eseal_id` VARCHAR(50) NOT NULL,
+    `eseal_battery` INT NOT NULL DEFAULT 100,
+    `eseal_signal_dbm` INT NOT NULL DEFAULT -58,
+    `eseal_status` VARCHAR(30) NOT NULL DEFAULT 'UNSEALED / MENUNGGU BC',
+    `size_teu` VARCHAR(10) NOT NULL DEFAULT '40FT',
+    `tms_truck_id` VARCHAR(20) NULL,
+    `internal_truck_id` VARCHAR(20) NULL,
+    `tms_truck_plate` VARCHAR(20) NOT NULL,
+    `tms_driver_name` VARCHAR(100) NOT NULL,
+    `yard_slot` VARCHAR(40) NOT NULL DEFAULT '-',
+    `vessel_name` VARCHAR(100) NOT NULL DEFAULT 'MV Evergreen Glory',
+    `audit_hash` VARCHAR(64) NOT NULL,
+    `current_stage` INT NOT NULL DEFAULT 1,
+    `dwelling_seconds` INT NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- 18. Table: yard_slots (108 Slot Presisi WMS 3D: Blok A/B/C -> Lot -> Tier 1-3)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `yard_slots` (
+    `slot_code` VARCHAR(15) NOT NULL PRIMARY KEY,
+    `block_name` CHAR(1) NOT NULL,
+    `rtg_code` VARCHAR(10) NOT NULL DEFAULT 'RTG-01',
+    `lot_code` VARCHAR(10) NOT NULL DEFAULT 'A1',
+    `bay_no` TINYINT NOT NULL DEFAULT 1,
+    `row_no` TINYINT NOT NULL DEFAULT 1,
+    `tier_no` TINYINT NOT NULL DEFAULT 1,
+    `world_x` DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `world_y` DECIMAL(6,2) NOT NULL DEFAULT 1.54,
+    `world_z` DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    `zone_desc` VARCHAR(60) NOT NULL,
+    `container_no` VARCHAR(30) NULL,
+    `flow_type` VARCHAR(15) NULL,
+    `slot_status` VARCHAR(30) NOT NULL DEFAULT 'EMPTY',
+    `stacked_at` DATETIME NULL,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- 19. Table: containers (Master Database Kontainer WMS Terintegrasi)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `containers` (
+    `container_no` VARCHAR(30) NOT NULL PRIMARY KEY,
+    `flow_type` ENUM('INBOUND','OUTBOUND') NOT NULL DEFAULT 'INBOUND',
+    `size_teu` ENUM('20FT','40FT') NOT NULL DEFAULT '40FT',
+    `carrier_line` VARCHAR(50) NOT NULL DEFAULT 'MAERSK',
+    `brand_color` VARCHAR(16) NOT NULL DEFAULT '#0284c7',
+    `owner_company` VARCHAR(150) NOT NULL,
+    `commodity` VARCHAR(150) NOT NULL,
+    `gross_weight_kg` INT NOT NULL DEFAULT 18000,
+    `eseal_id` VARCHAR(50) NOT NULL,
+    `eseal_status` VARCHAR(30) NOT NULL DEFAULT 'LOCKED',
+    `customs_status` VARCHAR(30) NOT NULL DEFAULT 'PENDING',
+    `location_state` VARCHAR(30) NOT NULL DEFAULT 'REGISTERED',
+    `yard_slot_code` VARCHAR(15) NULL,
+    `assigned_truck_id` VARCHAR(20) NULL,
+    `internal_truck_id` VARCHAR(20) NULL,
+    `current_stage` INT NOT NULL DEFAULT 0,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- 20. Table: tms_trucks (Master Database Armada Truk TMS)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `tms_trucks` (
+    `truck_id` VARCHAR(20) NOT NULL PRIMARY KEY,
+    `plate_no` VARCHAR(20) NOT NULL UNIQUE,
+    `driver_name` VARCHAR(100) NOT NULL,
+    `truck_category` ENUM('INTERNAL_YARD','EXTERNAL_TMS') NOT NULL DEFAULT 'EXTERNAL_TMS',
+    `company_name` VARCHAR(100) NOT NULL DEFAULT 'PT PLB Terminal Fleet',
+    `max_teu` TINYINT NOT NULL DEFAULT 2,
+    `status` ENUM('AVAILABLE','ASSIGNED','ON_TRIP','MAINTENANCE') NOT NULL DEFAULT 'AVAILABLE',
+    `assigned_container_no` VARCHAR(30) NULL,
+    `assigned_flow` VARCHAR(15) NULL,
+    `target_lot_code` VARCHAR(15) NULL,
+    `current_zone` VARCHAR(60) NOT NULL DEFAULT 'POOL_TMS',
+    `total_trips` INT NOT NULL DEFAULT 0,
+    `last_dispatched_at` DATETIME NULL,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- 21. Table: truck_dispatch_orders (Log Perintah Penugasan WMS -> TMS)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `truck_dispatch_orders` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `order_code` VARCHAR(30) NOT NULL,
+    `truck_id` VARCHAR(20) NOT NULL,
+    `container_no` VARCHAR(30) NOT NULL,
+    `flow_type` VARCHAR(15) NOT NULL,
+    `truck_category` VARCHAR(20) NOT NULL,
+    `pickup_point` VARCHAR(60) NOT NULL,
+    `dropoff_point` VARCHAR(60) NOT NULL,
+    `order_status` VARCHAR(20) NOT NULL DEFAULT 'DISPATCHED',
+    `payload_json` LONGTEXT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `completed_at` DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Seed: 8 Armada Truk TMS Default (4 Internal Terminal + 4 Eksternal TMS, Status AVAILABLE)
+INSERT INTO `tms_trucks` (`truck_id`, `plate_no`, `driver_name`, `truck_category`, `company_name`, `max_teu`, `status`, `current_zone`) VALUES
+('TRK-INT-01', 'YT-01 PLB', 'Ahmad Fauzi (HT-01)', 'INTERNAL_YARD', 'PT PLB Terminal Fleet', 2, 'AVAILABLE', 'POOL_DERMAGA'),
+('TRK-INT-02', 'YT-02 PLB', 'Dedi Supriyadi (HT-02)', 'INTERNAL_YARD', 'PT PLB Terminal Fleet', 2, 'AVAILABLE', 'POOL_DERMAGA'),
+('TRK-INT-03', 'YT-03 PLB', 'Slamet Widodo (HT-03)', 'INTERNAL_YARD', 'PT PLB Terminal Fleet', 2, 'AVAILABLE', 'POOL_YARD_A'),
+('TRK-INT-04', 'YT-04 PLB', 'Rizal Pratama (HT-04)', 'INTERNAL_YARD', 'PT PLB Terminal Fleet', 2, 'AVAILABLE', 'POOL_YARD_C'),
+('TRK-EXT-01', 'B 9102 KLF', 'Budi Santoso (DRV-101)', 'EXTERNAL_TMS', 'PT Nusantara Logistik Express', 2, 'AVAILABLE', 'POOL_TMS_GATE'),
+('TRK-EXT-02', 'B 9442 KJT', 'Surya Darma (DRV-102)', 'EXTERNAL_TMS', 'PT Samudera Trucking Mandiri', 2, 'AVAILABLE', 'POOL_TMS_GATE'),
+('TRK-EXT-03', 'B 9661 EXP', 'Gunawan Saputra (DRV-103)', 'EXTERNAL_TMS', 'PT Ekspor Prima Trans', 2, 'AVAILABLE', 'POOL_TMS_GATE'),
+('TRK-EXT-04', 'B 8820 UZT', 'Hendra Wijaya (DRV-104)', 'EXTERNAL_TMS', 'PT Jasa Angkutan Pelabuhan', 2, 'AVAILABLE', 'POOL_TMS_GATE')
+ON DUPLICATE KEY UPDATE `driver_name`=VALUES(`driver_name`), `truck_category`=VALUES(`truck_category`);
+
+-- =====================================================================
+-- 22. Table: vessel_slots (8 Slot Dek Kapal Ekspor Presisi: BAY1-S1..BAY2-S4)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `vessel_slots` (
+    `slot_code` VARCHAR(15) NOT NULL PRIMARY KEY,
+    `bay_no` TINYINT NOT NULL DEFAULT 1,
+    `row_no` TINYINT NOT NULL DEFAULT 1,
+    `sts_code` VARCHAR(10) NOT NULL DEFAULT 'STS-02',
+    `zone_label` VARCHAR(50) NOT NULL DEFAULT 'Bay 1 • Slot 1',
+    `world_x` DECIMAL(6,2) NOT NULL DEFAULT 19.20,
+    `world_y` DECIMAL(6,2) NOT NULL DEFAULT 7.70,
+    `world_z` DECIMAL(6,2) NOT NULL DEFAULT -67.40,
+    `local_z_sts` DECIMAL(6,2) NOT NULL DEFAULT -31.90,
+    `container_no` VARCHAR(30) NULL,
+    `slot_status` VARCHAR(20) NOT NULL DEFAULT 'EMPTY',
+    `loaded_at` DATETIME NULL,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Seed: 8 Slot Kapal Ekspor (BAY1-S1..BAY2-S4 — Kosong di Awal)
+INSERT INTO `vessel_slots` (`slot_code`, `bay_no`, `row_no`, `sts_code`, `zone_label`, `world_x`, `world_y`, `world_z`, `local_z_sts`, `container_no`, `slot_status`) VALUES
+('BAY1-S1', 1, 1, 'STS-02', 'Bay 1 • Fore Port (Baris 1)',      19.20, 7.70, -67.40, -31.90, NULL, 'EMPTY'),
+('BAY1-S2', 1, 2, 'STS-02', 'Bay 1 • Fore Center (Baris 2)',    19.20, 7.70, -63.80, -28.30, NULL, 'EMPTY'),
+('BAY1-S3', 1, 3, 'STS-02', 'Bay 1 • Fore Stbd (Baris 3)',      19.20, 7.70, -60.20, -24.70, NULL, 'EMPTY'),
+('BAY1-S4', 1, 4, 'STS-02', 'Bay 1 • Fore Outer (Baris 4)',     19.20, 7.70, -56.60, -21.10, NULL, 'EMPTY'),
+('BAY2-S1', 2, 1, 'STS-02', 'Bay 2 • Midship Port (Baris 1)',   32.00, 7.70, -67.40, -31.90, NULL, 'EMPTY'),
+('BAY2-S2', 2, 2, 'STS-02', 'Bay 2 • Midship Center (Baris 2)', 32.00, 7.70, -63.80, -28.30, NULL, 'EMPTY'),
+('BAY2-S3', 2, 3, 'STS-02', 'Bay 2 • Midship Stbd (Baris 3)',   32.00, 7.70, -60.20, -24.70, NULL, 'EMPTY'),
+('BAY2-S4', 2, 4, 'STS-02', 'Bay 2 • Midship Outer (Baris 4)',  32.00, 7.70, -56.60, -21.10, NULL, 'EMPTY')
+ON DUPLICATE KEY UPDATE `world_x`=VALUES(`world_x`), `world_y`=VALUES(`world_y`), `world_z`=VALUES(`world_z`), `local_z_sts`=VALUES(`local_z_sts`);
+
+-- =====================================================================
+-- 23. Table: erp_billing (Ledger Biaya & Invoice ERP Real-Time Per Kontainer)
+-- Catatan Kepabeanan PLB (BC 2.3): Bea Masuk/PPN/PPh dicatat di deferred_tax_idr
+-- (Fasilitas Penangguhan PLB = Rp 0 kas) dan TIDAK dijumlahkan ke tagihan kas total_idr.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `erp_billing` (
+    `invoice_no` VARCHAR(30) NOT NULL PRIMARY KEY,
+    `container_no` VARCHAR(30) NOT NULL UNIQUE,
+    `flow_type` ENUM('INBOUND','OUTBOUND') NOT NULL DEFAULT 'INBOUND',
+    `company_name` VARCHAR(150) NOT NULL,
+    `thc_handling_idr` BIGINT NOT NULL DEFAULT 1850000,
+    `yard_storage_idr` BIGINT NOT NULL DEFAULT 0,
+    `quarantine_surcharge_idr` BIGINT NOT NULL DEFAULT 0,
+    `tms_trucking_idr` BIGINT NOT NULL DEFAULT 0,
+    `customs_pnbp_idr` BIGINT NOT NULL DEFAULT 500000,
+    `deferred_tax_idr` BIGINT NOT NULL DEFAULT 0,
+    `total_idr` BIGINT NOT NULL DEFAULT 2350000,
+    `payment_status` ENUM('UNPAID','PAID') NOT NULL DEFAULT 'UNPAID',
+    `ceisa_submission_status` VARCHAR(30) NOT NULL DEFAULT 'NOT_SENT',
+    `ceisa_submitted_at` DATETIME NULL,
+    `paid_at` DATETIME NULL,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- 24. Table: inter_system_logs (Log Resmi Pertukaran Data Antar 4 Sistem)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `inter_system_logs` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `event_time` VARCHAR(20) NOT NULL,
+    `source_system` ENUM('WMS','TMS','ERP','CEISA') NOT NULL,
+    `target_system` ENUM('WMS','TMS','ERP','CEISA') NOT NULL,
+    `event_type` VARCHAR(80) NOT NULL,
+    `container_no` VARCHAR(30) NULL,
+    `summary` VARCHAR(255) NOT NULL,
+    `http_status` INT NOT NULL DEFAULT 200,
+    `payload_json` LONGTEXT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- 25. Table: system_settings (Konfigurasi Kebijakan Bisnis ERP/WMS/TMS)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `system_settings` (
+    `setting_key` VARCHAR(50) NOT NULL PRIMARY KEY,
+    `setting_value` VARCHAR(100) NOT NULL,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO `system_settings` (`setting_key`, `setting_value`) VALUES
+('require_erp_payment', '0')
+ON DUPLICATE KEY UPDATE `setting_value`=`setting_value`;
+
+-- =====================================================================
+-- 26. Table: api_used_nonces (Proteksi Anti-Replay Attack Nonce HMAC-SHA256)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS `api_used_nonces` (
+    `nonce` VARCHAR(80) NOT NULL PRIMARY KEY,
+    `action_name` VARCHAR(60) NOT NULL DEFAULT '',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Catatan: Yard 3D & tabel kontainer dimulai dalam kondisi KOSONG (0 kontainer).
+-- 108 slot presisi (A1-1..A12-3, B1-1..B6-3, C1-1..C18-3) diinisialisasi otomatis oleh api.php (ensureExtendedTables).
+
+
+
